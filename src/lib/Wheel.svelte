@@ -1,22 +1,13 @@
 <script lang="ts">
     import { onMount } from 'svelte';
+    import { getPercentAlongCircle, initCircle, percentOffset } from './circle.ts';
     import * as Tone from 'tone';
+    import { buildPitches, setPitch, type Octaves } from './pitch.ts';
     let percent = $state(10);
     let currentPitch = $state(20);
     let dragging = false;
     let playing = $state(false);
-    const radius = 40;
-    const circumference = 2 * Math.PI * radius;
-    /**
-     * Given a percentage value (ex. 45%), subtracts that
-     * percentage of the circle's circumference (returns 55%)
-     * @example if circumference is 50, percent is 20, returns
-     * 40, aka (50 - (50 * 2/100))
-     */
-    const percentOffset = (percent: number) => {
-        const percentVal = circumference * (percent / 100);
-        return circumference - percentVal;
-    };
+    const pitches: Octaves = buildPitches();
     const synth = new Tone.Synth().toDestination();
 
     // As long as playing is true, play sound
@@ -24,12 +15,6 @@
         playing ? synth.triggerAttack(currentPitch) : synth.triggerRelease();
     });
 
-    const setPitch = (percentage: number) => {
-        const min = 20;
-        const max = 8000;
-        const decimal = percentage / 100;
-        currentPitch = Math.round((max - min) * decimal + 20);
-    };
     const getCenterCoords = (el: HTMLElement) => {
         const boundingRect = el.getBoundingClientRect();
         const cx = boundingRect.left + boundingRect.width / 2;
@@ -38,10 +23,8 @@
     };
 
     onMount(async () => {
-        const input = document.getElementById('input');
-        input!.style.strokeDasharray = circumference.toString();
-        input!.style.strokeDashoffset = percentOffset(percent).toString();
-        setPitch(currentPitch);
+        initCircle(percent);
+        currentPitch = setPitch(currentPitch);
         await Tone.start();
     });
     const handlePointerDown = (e: PointerEvent) => {
@@ -61,22 +44,8 @@
         moveToClick(e.clientX, e.clientY, cx, cy);
     };
     const moveToClick = (clientX: number, clientY: number, cx: number, cy: number) => {
-        // atan takes the coordinates of a point on the circle.
-        // Here we take the x and y value of the clicked point, and we convert
-        // it to the distance from the center of the circle's coords.
-        const dx = clientX - cx;
-        const dy = clientY - cy;
-
-        // calculate the angle of the piece of the circle in radians
-        let angle = Math.atan2(dx, -dy);
-
-        // atan2 returns -pi to pi, so adding 2pi puts it at the same point on the circle but a positive number!
-        if (angle < 0) angle += 2 * Math.PI;
-
-        // a circle's angle is 2pi radians, so dividing angle/full circle gives us the percentage
-        // of the angle along the length of the circle. This can be used with the percent function!
-        const percent = (angle / (2 * Math.PI)) * 100;
-        setPitch(percent);
+        const percent = getPercentAlongCircle(clientX, clientY, cx, cy);
+        currentPitch = setPitch(percent);
         document.getElementById('input')!.style.strokeDashoffset =
             percentOffset(percent).toString();
     };
@@ -105,6 +74,7 @@
 
 <style>
     div {
+        --accent-color: coral;
         display: flex;
         gap: 1rem;
         flex-direction: column;
@@ -113,7 +83,14 @@
         position: relative;
     }
     button {
+        --light-accent: hsl(from var(--accent-color) h 50 70);
         width: fit-content;
+        padding: 0.25em 0.5em;
+        background: linear-gradient(to right bottom, var(--accent-color), var(--light-accent));
+        border: none;
+        font-size: 1.25rem;
+        border-radius: 0.2rem;
+        box-shadow: 1px 1px 5px var(--light-accent);
     }
     svg {
         width: 500px;
@@ -133,7 +110,7 @@
         fill: none;
     }
     #input {
-        stroke: coral;
+        stroke: var(--accent-color);
         stroke-width: 10px;
         fill: none;
         transform-origin: center;

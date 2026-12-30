@@ -1,22 +1,17 @@
 <script lang="ts">
     import { onMount } from 'svelte';
+    import { getPercentAlongCircle, initCircle, percentOffset } from './circle.ts';
     import * as Tone from 'tone';
+    import { buildPitches, getPercentage, setPitch, type Octaves } from './pitch.ts';
+    import AppButton from './AppButton.svelte';
     let percent = $state(10);
     let currentPitch = $state(20);
     let dragging = false;
     let playing = $state(false);
-    const radius = 40;
-    const circumference = 2 * Math.PI * radius;
-    /**
-     * Given a percentage value (ex. 45%), subtracts that
-     * percentage of the circle's circumference (returns 55%)
-     * @example if circumference is 50, percent is 20, returns
-     * 40, aka (50 - (50 * 2/100))
-     */
-    const percentOffset = (percent: number) => {
-        const percentVal = circumference * (percent / 100);
-        return circumference - percentVal;
-    };
+    let selectedPitch = $state('C');
+    let selectedOctave = $state(1);
+    const pitches: Octaves = buildPitches();
+
     const synth = new Tone.Synth().toDestination();
 
     // As long as playing is true, play sound
@@ -24,12 +19,6 @@
         playing ? synth.triggerAttack(currentPitch) : synth.triggerRelease();
     });
 
-    const setPitch = (percentage: number) => {
-        const min = 20;
-        const max = 8000;
-        const decimal = percentage / 100;
-        currentPitch = Math.round((max - min) * decimal + 20);
-    };
     const getCenterCoords = (el: HTMLElement) => {
         const boundingRect = el.getBoundingClientRect();
         const cx = boundingRect.left + boundingRect.width / 2;
@@ -38,10 +27,8 @@
     };
 
     onMount(async () => {
-        const input = document.getElementById('input');
-        input!.style.strokeDasharray = circumference.toString();
-        input!.style.strokeDashoffset = percentOffset(percent).toString();
-        setPitch(currentPitch);
+        initCircle(percent);
+        currentPitch = setPitch(currentPitch);
         await Tone.start();
     });
     const handlePointerDown = (e: PointerEvent) => {
@@ -61,69 +48,144 @@
         moveToClick(e.clientX, e.clientY, cx, cy);
     };
     const moveToClick = (clientX: number, clientY: number, cx: number, cy: number) => {
-        // atan takes the coordinates of a point on the circle.
-        // Here we take the x and y value of the clicked point, and we convert
-        // it to the distance from the center of the circle's coords.
-        const dx = clientX - cx;
-        const dy = clientY - cy;
-
-        // calculate the angle of the piece of the circle in radians
-        let angle = Math.atan2(dx, -dy);
-
-        // atan2 returns -pi to pi, so adding 2pi puts it at the same point on the circle but a positive number!
-        if (angle < 0) angle += 2 * Math.PI;
-
-        // a circle's angle is 2pi radians, so dividing angle/full circle gives us the percentage
-        // of the angle along the length of the circle. This can be used with the percent function!
-        const percent = (angle / (2 * Math.PI)) * 100;
-        setPitch(percent);
+        const percent = getPercentAlongCircle(clientX, clientY, cx, cy);
+        currentPitch = setPitch(percent);
         document.getElementById('input')!.style.strokeDashoffset =
             percentOffset(percent).toString();
     };
+    const updatePitch = () => {
+        const pitchValue = pitches.get(selectedOctave)?.get(selectedPitch);
+        if (pitchValue) {
+            const percentage = getPercentage(pitchValue);
+            currentPitch = pitchValue;
+            setPitch(pitchValue);
+            document.getElementById('input')!.style.strokeDashoffset =
+                percentOffset(percentage).toString();
+        }
+    };
 </script>
 
-<div>
-    <button onclick={() => (playing = !playing)} type="button">
-        {playing ? 'Stop' : 'Start'}
-    </button>
-    <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 100 100"
-        onpointerdown={handlePointerDown}
-        onpointermove={handlePointerMove}
-        onpointerup={handlePointerUp}
-        onpointercancel={handlePointerUp}
-        role="slider"
-        aria-valuenow={currentPitch}
-        tabindex="-1"
-    >
-        <circle cx="50" cy="50" r="40" id="circle" />
-        <circle cx="50" cy="50" r="40" id="input" />
-    </svg>
-    <p id="current-pitch">{currentPitch} Hz</p>
+<div class="wrapper">
+    <div class="pitch-wheel">
+        <AppButton
+            onClick={() => (playing = !playing)}
+            innerText={playing ? 'Stop' : 'Start'}
+            isSelect={false}
+            isActive={false}
+        />
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 100 100"
+            onpointerdown={handlePointerDown}
+            onpointermove={handlePointerMove}
+            onpointerup={handlePointerUp}
+            onpointercancel={handlePointerUp}
+            role="slider"
+            aria-valuenow={currentPitch}
+            tabindex="-1"
+        >
+            <circle cx="50" cy="50" r="40" id="circle" />
+            <circle cx="50" cy="50" r="40" id="input" />
+        </svg>
+        <p id="current-pitch">{currentPitch} Hz</p>
+    </div>
+    <div class="pitch-finder">
+        <h2>Find a specific pitch</h2>
+        <p>Select an octave and a note to assign a specific pitch</p>
+        <h3>Octave</h3>
+        <div class="button-row">
+            {#each pitches.keys() as octave}
+                <AppButton
+                    innerText={octave.toString()}
+                    isActive={selectedOctave == octave}
+                    onClick={() => (selectedOctave = octave)}
+                    isSelect={true}
+                />
+            {/each}
+        </div>
+        <h3>Note</h3>
+        <div class="button-row">
+            {#each pitches.get(1)?.keys() as note}
+                <AppButton
+                    innerText={note.toString()}
+                    isActive={selectedPitch == note}
+                    onClick={() => (selectedPitch = note)}
+                    isSelect={true}
+                />
+            {/each}
+        </div>
+        <AppButton
+            innerText="Set Pitch"
+            onClick={() => updatePitch()}
+            isSelect={false}
+            isActive={false}
+        />
+    </div>
 </div>
 
 <style>
-    div {
+    .wrapper {
+        display: grid;
+        @media (width > 1200px) {
+            grid-template-columns: 1fr 1fr;
+        }
+        gap: 2em;
+        align-items: start;
+    }
+    h2 {
+        @media (width > 1200px) {
+            margin-top: 0;
+        }
+    }
+    h3 {
+        font-size: 1.5em;
+        margin-block: 1.5em;
+    }
+    .pitch-wheel {
+        --accent-color: coral;
         display: flex;
-        gap: 1rem;
+        gap: 2rem;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         position: relative;
     }
-    button {
-        width: fit-content;
+    .pitch-finder {
+        display: flex;
+        gap: 1rem;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0;
+    }
+    .button-row {
+        display: grid;
+        width: 100%;
+        max-width: 500px;
+        /* display: flex; */
+        /* flex-direction: row; */
+        justify-content: center;
+        justify-items: center;
+        align-items: center;
+        grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+        row-gap: 1rem;
+        column-gap: 0;
     }
     svg {
-        width: 500px;
-        height: 500px;
+        width: 100%;
+        max-width: 500px;
+        height: 100%;
+        aspect-ratio: 1;
     }
     #current-pitch {
-        font-size: 2.25rem;
+        font-size: 1.5rem;
+        @media (width > 300px) {
+            font-size: 2.25rem;
+        }
         position: absolute;
         top: 50%;
         left: 50%;
+        text-align: center;
         /* magic numbered the translate Y a little bit */
         transform: translateX(-50%) translateY(-80%);
     }
@@ -133,7 +195,7 @@
         fill: none;
     }
     #input {
-        stroke: coral;
+        stroke: var(--accent-color);
         stroke-width: 10px;
         fill: none;
         transform-origin: center;

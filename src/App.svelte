@@ -13,11 +13,15 @@
 </main>
 
 <style>
+    h1 {
+        font-size: 2.67em;
+    }
     header {
         display: flex;
         align-items: center;
         justify-content: center;
         gap: 1rem;
+        margin-bottom: 1em;
     }
     button {
         height: fit-content;

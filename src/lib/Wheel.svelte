@@ -66,7 +66,7 @@
 </script>
 
 <div class="wrapper">
-    <div>
+    <div class="pitch-wheel">
         <AppButton
             onClick={() => (playing = !playing)}
             innerText={playing ? 'Stop' : 'Start'}
@@ -89,9 +89,10 @@
         </svg>
         <p id="current-pitch">{currentPitch} Hz</p>
     </div>
-    <div>
+    <div class="pitch-finder">
         <h2>Find a specific pitch</h2>
         <p>Select an octave and a note to assign a specific pitch</p>
+        <h3>Octave</h3>
         <div class="button-row">
             {#each pitches.keys() as octave}
                 <AppButton
@@ -102,6 +103,7 @@
                 />
             {/each}
         </div>
+        <h3>Note</h3>
         <div class="button-row">
             {#each pitches.get(1)?.keys() as note}
                 <AppButton
@@ -130,20 +132,44 @@
         gap: 2em;
         align-items: start;
     }
-    div {
+    h2 {
+        @media (width > 1200px) {
+            margin-top: 0;
+        }
+    }
+    h3 {
+        font-size: 1.5em;
+        margin-block: 1.5em;
+    }
+    .pitch-wheel {
         --accent-color: coral;
         display: flex;
-        gap: 1rem;
+        gap: 2rem;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         position: relative;
     }
+    .pitch-finder {
+        display: flex;
+        gap: 1rem;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0;
+    }
     .button-row {
         display: grid;
         width: 100%;
+        max-width: 500px;
+        /* display: flex; */
+        /* flex-direction: row; */
+        justify-content: center;
+        justify-items: center;
+        align-items: center;
         grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
-        gap: 1rem;
+        row-gap: 1rem;
+        column-gap: 0;
     }
     svg {
         width: 100%;

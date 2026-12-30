@@ -2,12 +2,16 @@
     import { onMount } from 'svelte';
     import { getPercentAlongCircle, initCircle, percentOffset } from './circle.ts';
     import * as Tone from 'tone';
-    import { buildPitches, setPitch, type Octaves } from './pitch.ts';
+    import { buildPitches, getPercentage, setPitch, type Octaves } from './pitch.ts';
+    import AppButton from './AppButton.svelte';
     let percent = $state(10);
     let currentPitch = $state(20);
     let dragging = false;
     let playing = $state(false);
+    let selectedPitch = $state('C');
+    let selectedOctave = $state(1);
     const pitches: Octaves = buildPitches();
+
     const synth = new Tone.Synth().toDestination();
 
     // As long as playing is true, play sound
@@ -49,35 +53,83 @@
         document.getElementById('input')!.style.strokeDashoffset =
             percentOffset(percent).toString();
     };
+    const updatePitch = () => {
+        const pitchValue = pitches.get(selectedOctave)?.get(selectedPitch);
+        if (pitchValue) {
+            const percentage = getPercentage(pitchValue);
+            currentPitch = pitchValue;
+            setPitch(pitchValue);
+            document.getElementById('input')!.style.strokeDashoffset =
+                percentOffset(percentage).toString();
+        }
+    };
 </script>
 
-<div>
-    <button onclick={() => (playing = !playing)} type="button">
-        {playing ? 'Stop' : 'Start'}
-    </button>
-    <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 100 100"
-        onpointerdown={handlePointerDown}
-        onpointermove={handlePointerMove}
-        onpointerup={handlePointerUp}
-        onpointercancel={handlePointerUp}
-        role="slider"
-        aria-valuenow={currentPitch}
-        tabindex="-1"
-    >
-        <circle cx="50" cy="50" r="40" id="circle" />
-        <circle cx="50" cy="50" r="40" id="input" />
-    </svg>
-    <p id="current-pitch">{currentPitch} Hz</p>
-</div>
-<div>
-    {#each pitches.keys() as octave}
-        <p>{octave}</p>
-    {/each}
+<div class="wrapper">
+    <div>
+        <AppButton
+            onClick={() => (playing = !playing)}
+            innerText={playing ? 'Stop' : 'Start'}
+            isSelect={false}
+            isActive={false}
+        />
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 100 100"
+            onpointerdown={handlePointerDown}
+            onpointermove={handlePointerMove}
+            onpointerup={handlePointerUp}
+            onpointercancel={handlePointerUp}
+            role="slider"
+            aria-valuenow={currentPitch}
+            tabindex="-1"
+        >
+            <circle cx="50" cy="50" r="40" id="circle" />
+            <circle cx="50" cy="50" r="40" id="input" />
+        </svg>
+        <p id="current-pitch">{currentPitch} Hz</p>
+    </div>
+    <div>
+        <h2>Find a specific pitch</h2>
+        <p>Select an octave and a note to assign a specific pitch</p>
+        <div class="button-row">
+            {#each pitches.keys() as octave}
+                <AppButton
+                    innerText={octave.toString()}
+                    isActive={selectedOctave == octave}
+                    onClick={() => (selectedOctave = octave)}
+                    isSelect={true}
+                />
+            {/each}
+        </div>
+        <div class="button-row">
+            {#each pitches.get(1)?.keys() as note}
+                <AppButton
+                    innerText={note.toString()}
+                    isActive={selectedPitch == note}
+                    onClick={() => (selectedPitch = note)}
+                    isSelect={true}
+                />
+            {/each}
+        </div>
+        <AppButton
+            innerText="Set Pitch"
+            onClick={() => updatePitch()}
+            isSelect={false}
+            isActive={false}
+        />
+    </div>
 </div>
 
 <style>
+    .wrapper {
+        display: grid;
+        @media (width > 1200px) {
+            grid-template-columns: 1fr 1fr;
+        }
+        gap: 2em;
+        align-items: start;
+    }
     div {
         --accent-color: coral;
         display: flex;
@@ -87,15 +139,11 @@
         justify-content: center;
         position: relative;
     }
-    button {
-        --light-accent: hsl(from var(--accent-color) h 50 70);
-        width: fit-content;
-        padding: 0.25em 0.5em;
-        background: linear-gradient(to right bottom, var(--accent-color), var(--light-accent));
-        border: none;
-        font-size: 1.25rem;
-        border-radius: 0.2rem;
-        box-shadow: 1px 1px 5px var(--light-accent);
+    .button-row {
+        display: grid;
+        width: 100%;
+        grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+        gap: 1rem;
     }
     svg {
         width: 500px;

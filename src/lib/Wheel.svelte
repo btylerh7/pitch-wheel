@@ -71,6 +71,11 @@
     </svg>
     <p id="current-pitch">{currentPitch} Hz</p>
 </div>
+<div>
+    {#each pitches.keys() as octave}
+        <p>{octave}</p>
+    {/each}
+</div>
 
 <style>
     div {

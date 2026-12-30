@@ -146,14 +146,20 @@
         gap: 1rem;
     }
     svg {
-        width: 500px;
-        height: 500px;
+        width: 100%;
+        max-width: 500px;
+        height: 100%;
+        aspect-ratio: 1;
     }
     #current-pitch {
-        font-size: 2.25rem;
+        font-size: 1.5rem;
+        @media (width > 300px) {
+            font-size: 2.25rem;
+        }
         position: absolute;
         top: 50%;
         left: 50%;
+        text-align: center;
         /* magic numbered the translate Y a little bit */
         transform: translateX(-50%) translateY(-80%);
     }
